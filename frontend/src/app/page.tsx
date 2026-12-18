@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { apiUrl } from "@/lib/api";
 import { 
   Sparkles, 
   UserPlus, 
@@ -16,6 +17,7 @@ export default function Home() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [backendActive, setBackendActive] = useState(false);
+  const [llmModel, setLlmModel] = useState("gemini-3.1-flash-lite");
   const [creator, setCreator] = useState<any>(null);
   
   // Registration Form state
@@ -28,9 +30,15 @@ export default function Home() {
 
   // Check if backend API is running locally and check localStorage
   useEffect(() => {
-    fetch("http://localhost:8000/api/health")
-      .then((res) => {
-        if (res.ok) setBackendActive(true);
+    fetch(apiUrl("/api/health"))
+      .then(async (res) => {
+        if (res.ok) {
+          setBackendActive(true);
+          try {
+            const data = await res.json();
+            if (data?.llm?.model) setLlmModel(data.llm.model);
+          } catch {}
+        }
       })
       .catch(() => setBackendActive(false));
 
@@ -54,7 +62,7 @@ export default function Home() {
 
     if (backendActive) {
       try {
-        const response = await fetch("http://localhost:8000/api/register", {
+        const response = await fetch(apiUrl("/api/register"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(profileData)
@@ -101,14 +109,23 @@ export default function Home() {
   };
 
   // Pre-load a niche preset
-  const handleSelectPreset = (selectedNiche: string) => {
+  const handleSelectPreset = async (selectedNiche: string) => {
     setNiche(selectedNiche);
     
-    // If we already have a profile, update it dynamically in localStorage and redirect
+    // If we already have a profile, update it in localStorage + backend and redirect
     if (creator) {
       const updated = { ...creator, niche: selectedNiche };
       localStorage.setItem("influvo_creator", JSON.stringify(updated));
       setCreator(updated);
+      if (backendActive) {
+        try {
+          await fetch(apiUrl("/api/register"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(updated)
+          });
+        } catch {}
+      }
       router.push("/dashboard");
     }
   };
@@ -129,25 +146,36 @@ export default function Home() {
         </div>
         
         {/* INFLUVO Branding */}
-        <div>
-          <h1 className="text-7xl md:text-8xl font-black tracking-tight text-black relative inline-block">
-            INFLUVO
-            <span className="absolute bottom-1.5 left-0 w-full h-4 bg-neon-lime -z-10 border-t-2 border-black" />
-          </h1>
-          <p className="text-sm md:text-md font-extrabold text-gray-800 uppercase tracking-widest mt-1">
-            YOUR PERSONAL AI CONTENT STRATEGIST
-          </p>
-          <p className="text-gray-500 font-medium italic mt-1 text-xs">
-            "Discover Tomorrow's Trends Today."
-          </p>
+        <div className="flex items-center space-x-4">
+          <img src="/logo.png" alt="INFLUVO Logo" className="w-16 h-16 border-4 border-black shadow-[3px_3px_0px_0px_#000] rounded-xl object-contain bg-white shrink-0" />
+          <div>
+            <h1 className="text-5xl md:text-6xl font-black tracking-tight text-black relative inline-block">
+              INFLUVO
+              <span className="absolute bottom-1.5 left-0 w-full h-3 bg-neon-lime -z-10 border-t-2 border-black" />
+            </h1>
+            <p className="text-[10px] font-black text-gray-800 uppercase tracking-widest mt-1">
+              YOUR PERSONAL AI CONTENT STRATEGIST
+            </p>
+            <p className="text-gray-500 font-bold italic mt-0.5 text-[10px]">
+              "Discover Tomorrow's Trends Today."
+            </p>
+          </div>
         </div>
 
-        {/* API Status Indicator */}
-        <div className="flex items-center space-x-2 bg-white border-2 border-black rounded-lg px-3 py-1.5 w-fit neo-shadow">
-          <span className={`w-2.5 h-2.5 rounded-full border border-black ${backendActive ? "bg-emerald-400" : "bg-orange-400"}`} />
-          <span className="text-[10px] font-black text-black uppercase">
-            {backendActive ? "API CONNECTED" : "OFFLINE DEMO"}
-          </span>
+        {/* API & LLM Status Indicator */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center space-x-2 bg-white border-2 border-black rounded-lg px-3 py-1.5 w-fit neo-shadow">
+            <span className={`w-2.5 h-2.5 rounded-full border border-black ${backendActive ? "bg-emerald-400" : "bg-orange-400"}`} />
+            <span className="text-[10px] font-black text-black uppercase">
+              {backendActive ? "API CONNECTED" : "OFFLINE DEMO"}
+            </span>
+          </div>
+          <div className="flex items-center space-x-1.5 bg-pastel-yellow border-2 border-black rounded-lg px-3 py-1.5 w-fit neo-shadow">
+            <Sparkles className="w-3 h-3 text-black" />
+            <span className="text-[10px] font-black text-black uppercase">
+              LLM: {llmModel.toUpperCase()}
+            </span>
+          </div>
         </div>
 
         {/* Quick Niche Presets Box */}
@@ -157,7 +185,7 @@ export default function Home() {
             <span>Quick Niche Presets</span>
           </h3>
           <div className="flex flex-wrap gap-2">
-            {["Technology", "AI", "Marketing", "Startups"].map((n) => (
+            {["Technology", "AI", "Marketing", "Startups", "Finance", "Fitness", "Education", "Entertainment", "Lifestyle", "Politics", "Sports"].map((n) => (
               <button
                 key={n}
                 onClick={() => handleSelectPreset(n)}
@@ -277,6 +305,13 @@ export default function Home() {
                   <option value="AI">AI</option>
                   <option value="Marketing">Marketing</option>
                   <option value="Startups">Startups</option>
+                  <option value="Finance">Finance</option>
+                  <option value="Fitness">Fitness</option>
+                  <option value="Education">Education</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Lifestyle">Lifestyle</option>
+                  <option value="Politics">Politics</option>
+                  <option value="Sports">Sports</option>
                 </select>
               </div>
               <div className="space-y-1">
@@ -306,6 +341,11 @@ export default function Home() {
                   <option value="Professionals">Professionals</option>
                   <option value="Founders">Founders</option>
                   <option value="Marketers">Marketers</option>
+                  <option value="Designers">Designers</option>
+                  <option value="Parents">Parents</option>
+                  <option value="Fitness Enthusiasts">Fitness Enthusiasts</option>
+                  <option value="Investors">Investors</option>
+                  <option value="General">General</option>
                 </select>
               </div>
               <div className="space-y-1">

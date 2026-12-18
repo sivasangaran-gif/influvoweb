@@ -48,6 +48,10 @@ def test_pipeline():
     print(f"Trend 1: {brief.trend_1_title} (Score: {brief.trend_1_score}/100, Growth: +{brief.trend_1_growth}%)")
     print(f"Trend 2: {brief.trend_2_title} (Score: {brief.trend_2_score}/100, Growth: +{brief.trend_2_growth}%)")
     print(f"Trend 3: {brief.trend_3_title} (Score: {brief.trend_3_score}/100, Growth: +{brief.trend_3_growth}%)")
+    if brief.trend_4_id:
+        print(f"Trend 4: {brief.trend_4_title} (Score: {brief.trend_4_score}/100, Growth: +{brief.trend_4_growth}%)")
+    if brief.trend_5_id:
+        print(f"Trend 5: {brief.trend_5_title} (Score: {brief.trend_5_score}/100, Growth: +{brief.trend_5_growth}%)")
     print(f"Rendered HTML stored in backend/latest_brief.html")
     
     db.close()

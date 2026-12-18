@@ -1,5 +1,8 @@
 import os
 import logging
+import smtplib
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -170,7 +173,7 @@ def build_neo_brutal_html(creator: dict, brief_trends: list) -> str:
                 </h2>
                 <p style="margin: 8px 0 20px 0; color: #666; font-size: 15px; line-height: 1.4;">
                     Influvo scanned Reddit discussions and Google search trends overnight.<br/>
-                    Here are your **Top 3 personalized opportunities** in the <strong>{niche}</strong> space tailored for your audience.
+                    Here are your <strong>Top 3 personalized opportunities</strong> in the <strong>{niche}</strong> space tailored for your audience.
                 </p>
             </div>
             
@@ -216,14 +219,52 @@ def send_daily_brief_email(creator: dict, brief_trends: list) -> bool:
     
     html_content = build_neo_brutal_html(creator, brief_trends)
     
-    # Write to local file first for debugging/viewing
-    local_path = os.path.join(os.path.dirname(__file__), "latest_brief.html")
+    # Write to local file first for debugging/viewing (use temp dir on Vercel read-only FS)
+    import tempfile
+    base_dir = tempfile.gettempdir() if os.getenv("VERCEL") else os.path.dirname(__file__)
+    local_path = os.path.join(base_dir, "latest_brief.html")
     try:
         with open(local_path, "w", encoding="utf-8") as f:
             f.write(html_content)
         logger.info(f"Saved latest brief report locally at {local_path}")
     except Exception as e:
         logger.error(f"Failed to save brief locally: {e}")
+
+    # Check for SMTP Configuration
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = os.getenv("SMTP_PORT")
+    smtp_username = os.getenv("SMTP_USERNAME")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    smtp_from = os.getenv("SMTP_FROM", "briefs@influvo.ai")
+
+    if smtp_host and smtp_port:
+        try:
+            logger.info(f"Sending brief email to {email_to} via SMTP ({smtp_host}:{smtp_port})...")
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = "Your Daily Influvo Brief Is Ready 🚀"
+            msg["From"] = smtp_from
+            msg["To"] = email_to
+
+            part = MIMEText(html_content, "html")
+            msg.attach(part)
+
+            port = int(smtp_port)
+            if port == 465:
+                server = smtplib.SMTP_SSL(smtp_host, port)
+            else:
+                server = smtplib.SMTP(smtp_host, port)
+                if port == 587:
+                    server.starttls()
+
+            if smtp_username and smtp_password:
+                server.login(smtp_username, smtp_password)
+
+            server.sendmail(smtp_from, [email_to], msg.as_string())
+            server.quit()
+            logger.info("Email successfully sent via SMTP!")
+            return True
+        except Exception as e:
+            logger.error(f"SMTP email dispatch failed: {e}. Falling back...")
         
     if resend_available and resend_client:
         try:

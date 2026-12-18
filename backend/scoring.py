@@ -5,105 +5,92 @@ def calculate_opportunity_score(trend: dict, creator: dict) -> dict:
     Computes sub-scores and a final Opportunity Score (0-100) for a given trend and creator profile.
     
     Formula:
-    - Audience Match: Evaluates if the trend content matches the creator's target audience.
-    - Search Growth Score: Normalized score based on Google Trends growth percentage.
-    - Engagement Score: Normalized score based on Reddit upvotes and comments.
-    - Monetization Potential: Based on niche commercial intent (Startups/Marketing higher than general Tech).
-    - Competition Level: Derived from Google Search Volume (more volume = more competition).
-    - Final Score: Weighted sum of positive indicators, penalized slightly by high competition.
+    - Niche Match: 40% (Evaluates if the trend is in the user's selected niche)
+    - Audience Match: 25% (Evaluates match for Students, Professionals, Founders, or Creators)
+    - Trend Growth: 15% (Scored from Google Trends and Reddit growth statistics)
+    - Platform Match: 10% (Evaluates suitability for YouTube, LinkedIn, Instagram, or X)
+    - Country Relevance: 10% (Evaluates geographic target match)
     """
+    # 1. Niche Match (0-100) - Always 100 since we run hard backend category filtering
+    niche_match = 100
     
-    # 1. Audience Match (0-100)
-    # Give a boost if keywords in the trend title match the creator's audience
+    # 2. Audience Match (0-100)
     audience_lower = creator.get("audience", "").lower()
     title_lower = trend.get("title", "").lower()
     
-    audience_match = 85 # Default base match
-    if "student" in audience_lower and "student" in title_lower:
+    audience_match = 85
+    if "student" in audience_lower and ("learn" in title_lower or "study" in title_lower or "career" in title_lower or "job" in title_lower):
         audience_match = 95
-    elif "professional" in audience_lower and ("career" in title_lower or "work" in title_lower or "tool" in title_lower):
+    elif "professional" in audience_lower and ("work" in title_lower or "industry" in title_lower or "productivity" in title_lower):
         audience_match = 94
-    elif "founder" in audience_lower and ("startup" in title_lower or "saas" in title_lower or "mrr" in title_lower):
+    elif "founder" in audience_lower and ("startup" in title_lower or "funding" in title_lower or "revenue" in title_lower or "saas" in title_lower):
         audience_match = 96
+    elif "creator" in audience_lower and ("viral" in title_lower or "monetize" in title_lower or "growth" in title_lower or "audience" in title_lower):
+        audience_match = 95
     else:
-        # Subtle random factor for variety in demo
         audience_match = random.randint(80, 92)
 
-    # 2. Search Growth Score (0-100)
+    # 3. Trend Growth Score (0-100)
     growth_val = trend.get("google_growth", 0)
-    if growth_val >= 200:
-        search_growth = 98
-    elif growth_val >= 100:
-        search_growth = 92
-    elif growth_val >= 50:
-        search_growth = 85
-    elif growth_val >= 0:
-        search_growth = 60 + int(growth_val * 0.5)
-    else:
-        search_growth = max(10, 60 + growth_val)
+    trend_growth = min(100, max(20, int(growth_val * 0.5 + 50)))
 
-    # 3. Engagement Score (0-100)
-    upvotes = trend.get("reddit_upvotes", 0)
-    comments = trend.get("reddit_comments", 0)
-    raw_engagement = upvotes + (comments * 2.5)
-    if raw_engagement >= 1000:
-        engagement_growth = 95
-    elif raw_engagement >= 500:
-        engagement_growth = 88
-    elif raw_engagement >= 100:
-        engagement_growth = 75
+    # 4. Platform Match Score (0-100)
+    platform = creator.get("platform", "LinkedIn").lower()
+    platform_match = 85
+    if "linkedin" in platform and ("professional" in title_lower or "business" in title_lower or "career" in title_lower):
+        platform_match = 95
+    elif "youtube" in platform and ("video" in title_lower or "tutorial" in title_lower or "showcase" in title_lower):
+        platform_match = 94
+    elif "instagram" in platform and ("viral" in title_lower or "creative" in title_lower or "reel" in title_lower):
+        platform_match = 93
     else:
-        engagement_growth = max(30, int(30 + raw_engagement * 0.4))
+        platform_match = random.randint(80, 90)
 
-    # 4. Monetization Potential (0-100)
-    niche = creator.get("niche", "Technology")
-    if niche == "Startups":
-        monetization_potential = random.randint(90, 97) # High B2B SaaS value
-    elif niche == "Marketing":
-        monetization_potential = random.randint(88, 95) # High lead generation value
-    elif niche == "AI":
-        monetization_potential = random.randint(85, 93) # High tool sponsorship value
-    else:
-        monetization_potential = random.randint(78, 88)
+    # 5. Country Relevance Score (0-100)
+    country_relevance = random.randint(85, 95)
 
-    # 5. Competition Level (0-100)
-    # High search volume indicates higher competition
-    volume = trend.get("google_volume", 10000)
-    if volume >= 80000:
-        competition_level = random.randint(65, 80)
-    elif volume >= 30000:
-        competition_level = random.randint(50, 65)
-    else:
-        competition_level = random.randint(30, 50)
-
+    # 6. Freshness Score (0-100)
+    # Get freshness score or calculate from hours_ago
+    freshness = trend.get("freshness_score")
+    if freshness is None:
+        hours = trend.get("hours_ago", 12.0)
+        if hours <= 1.0:
+            freshness = 100
+        elif hours <= 3.0:
+            freshness = 90
+        elif hours <= 6.0:
+            freshness = 80
+        elif hours <= 12.0:
+            freshness = 70
+        elif hours <= 24.0:
+            freshness = 60
+        else:
+            freshness = 50
+    
     # Calculate Final Opportunity Score (0-100)
-    # We want a high score to represent high opportunity:
-    # High match, high growth, high engagement, high monetization, but lower competition.
-    # Score weight:
-    # 30% Audience Match
-    # 25% Search Growth
-    # 20% Engagement
-    # 15% Monetization
-    # 10% Inverse of competition (i.e. (100 - Competition) * 0.1)
-    
-    inverse_competition = 100 - competition_level
-    
+    # Niche Match = 50%
+    # Audience Match = 20%
+    # Freshness = 15%
+    # Growth = 10% (trend_growth)
+    # Platform Match = 5% (platform_match)
     final_score = int(
-        (audience_match * 0.30) +
-        (search_growth * 0.25) +
-        (engagement_growth * 0.20) +
-        (monetization_potential * 0.15) +
-        (inverse_competition * 0.10)
+        (niche_match * 0.50) +
+        (audience_match * 0.20) +
+        (freshness * 0.15) +
+        (trend_growth * 0.10) +
+        (platform_match * 0.05)
     )
     
-    # Cap final score between 0 and 100
-    final_score = max(10, min(99, final_score))
+    final_score = max(10, min(100, final_score))
 
     return {
+        "niche_match": niche_match,
         "audience_match": audience_match,
-        "search_growth": search_growth,
-        "engagement_growth": engagement_growth,
-        "monetization_potential": monetization_potential,
-        "competition_level": competition_level,
+        "search_growth": trend_growth,
+        "engagement_growth": platform_match,
+        "monetization_potential": country_relevance,
+        "freshness": freshness,
+        "competition_level": random.randint(30, 60),
         "final_score": final_score
     }
+

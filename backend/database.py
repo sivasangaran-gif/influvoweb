@@ -1,7 +1,8 @@
 import os
 import uuid
+import tempfile
 from datetime import datetime
-from sqlalchemy import create_engine, Column, String, Integer, DateTime, ForeignKey, Date, JSON
+from sqlalchemy import create_engine, Column, String, Integer, Float, DateTime, ForeignKey, Date, JSON
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from dotenv import load_dotenv
@@ -11,8 +12,13 @@ load_dotenv()
 # Determine database URL: check SUPABASE_DB_URL, DATABASE_URL, or fallback to SQLite
 DB_URL = os.getenv("DATABASE_URL") or os.getenv("SUPABASE_DB_URL")
 if not DB_URL:
-    # Local fallback sqlite file
-    DB_URL = "sqlite:///influvo.db"
+    if os.getenv("VERCEL"):
+        # Vercel serverless functions have a read-only filesystem except temp dir (/tmp)
+        tmp_db = os.path.join(tempfile.gettempdir(), "influvo_v3.db").replace("\\", "/")
+        DB_URL = f"sqlite:///{tmp_db}"
+    else:
+        # Local fallback sqlite file
+        DB_URL = "sqlite:///influvo_v3.db"
 
 # Create Engine
 # If SQLite, add connect_args to allow multithreading (needed for FastAPI async requests)
@@ -54,6 +60,9 @@ class Trend(Base):
     google_search_volume = Column(Integer, default=0)
     google_growth = Column(Integer, default=0) # Percentage growth
     category = Column(String(50), nullable=False) # e.g. Technology, Startups, Marketing
+    hours_ago = Column(Float, nullable=True)
+    freshness_score = Column(Integer, nullable=True)
+    display_time = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class OpportunityScore(Base):
@@ -95,6 +104,18 @@ class DailyBrief(Base):
     trend_3_score = Column(Integer, nullable=False)
     trend_3_growth = Column(Integer, nullable=False)
     content_3 = Column(JSON, nullable=False)
+    
+    trend_4_id = Column(String(36), nullable=True)
+    trend_4_title = Column(String(200), nullable=True)
+    trend_4_score = Column(Integer, nullable=True)
+    trend_4_growth = Column(Integer, nullable=True)
+    content_4 = Column(JSON, nullable=True)
+    
+    trend_5_id = Column(String(36), nullable=True)
+    trend_5_title = Column(String(200), nullable=True)
+    trend_5_score = Column(Integer, nullable=True)
+    trend_5_growth = Column(Integer, nullable=True)
+    content_5 = Column(JSON, nullable=True)
     
     sent_at = Column(DateTime, default=datetime.utcnow)
 
