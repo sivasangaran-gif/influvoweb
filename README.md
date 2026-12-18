@@ -1,4 +1,5 @@
 # INFLUVO: AI Creator Growth Engine ⚡
+demo model :https://sivasangaran-gif.github.io/INFLUVO-AI/
 
 INFLUVO is a premium, real-time Content Opportunity Engine and AI Assistant designed for modern creators. It detects emerging trends, computes personalized opportunity scores, designs high-CTR thumbnail layouts, structures scripts, drafts social posts, suggests music vibes, matches creators with target B2B sponsors, and compiles everything into a daily morning briefing delivered directly via email.
 
